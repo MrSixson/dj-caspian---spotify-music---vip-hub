@@ -1,0 +1,157 @@
+name: Build DJ Caspian PR Test APK
+
+on:
+  push:
+    branches:
+      - feat/live-announcements-sync
+    paths:
+      - "dj-caspian---spotify-music-&-vip-hub/**"
+      - ".github/workflows/android-pr-test-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dj-caspian-pr-test-apk
+  cancel-in-progress: true
+
+jobs:
+  build-test-apk:
+    name: Build test APK (no release)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dj-caspian---spotify-music-&-vip-hub
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v5
+        with:
+          ref: feat/live-announcements-sync
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Locate Android SDK
+        run: |
+          echo "Android SDK: $ANDROID_HOME"
+          test -d "$ANDROID_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          if [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]; then
+            echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          else
+            SDKMANAGER_PATH=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+            test -n "$SDKMANAGER_PATH"
+            echo "$(dirname "$SDKMANAGER_PATH")" >> "$GITHUB_PATH"
+          fi
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install web and Capacitor dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Download official Caspian logo
+        run: |
+          mkdir -p resources
+          curl --fail --location --silent --show-error \
+            "https://irkdzjizhwxbmnnfyqsx.supabase.co/storage/v1/object/public/brand-assets/caspian-official-logo.png" \
+            --output resources/icon.png
+          test -s resources/icon.png
+
+      - name: Build web assets
+        env:
+          VITE_ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: npm run build:android
+
+      - name: Create Android native project
+        run: npx cap add android
+
+      - name: Configure Firebase
+        run: |
+          mkdir -p android/app
+          cp firebase/google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("android/build.gradle")
+          app = Path("android/app/build.gradle")
+          text = root.read_text()
+          dependency_line = "classpath 'com.google.gms:google-services:4.4.2'"
+          if dependency_line not in text:
+              anchor = "dependencies {"
+              if anchor not in text:
+                  raise SystemExit("Could not find Android buildscript dependencies block")
+              text = text.replace(anchor, anchor + "\\n        " + dependency_line, 1)
+              root.write_text(text)
+          app_text = app.read_text()
+          plugin = "apply plugin: 'com.google.gms.google-services'"
+          if plugin not in app_text:
+              app.write_text(app_text.rstrip() + "\\n\\n" + plugin + "\\n")
+          PY
+          test -s android/app/google-services.json
+          grep -q "com.google.gms.google-services" android/app/build.gradle
+
+      - name: Generate Android launcher icons
+        run: |
+          npx --yes @capacitor/assets generate --android --iconBackgroundColor "#080d16" --iconBackgroundColorDark "#080d16"
+          test -s android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+
+      - name: Set app name
+        run: |
+          test "$(node -p "require('./capacitor.config.json').appName")" = "DJ Caspian"
+          STRINGS_FILE="android/app/src/main/res/values/strings.xml"
+          test -f "$STRINGS_FILE"
+          sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">DJ Caspian</string>#' "$STRINGS_FILE"
+          grep -q '<string name="app_name">DJ Caspian</string>' "$STRINGS_FILE"
+
+      - name: Sync Android project
+        run: npx cap sync android
+
+      - name: Set test version
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.0-pr.${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          gradle = Path('android/app/build.gradle')
+          content = gradle.read_text()
+          code = os.environ['APP_VERSION_CODE']
+          name = os.environ['APP_VERSION_NAME']
+          content, code_count = re.subn(r'(?m)^(\\s*versionCode\\s+)\\d+(\\s*)$', rf'\\g<1>{code}\\g<2>', content, count=1)
+          content, name_count = re.subn(r'(?m)^(\\s*versionName\\s+)[\\"\\'][^\\"\\']+[\\"\\'](\\s*)$', rf'\\g<1>"{name}"\\g<2>', content, count=1)
+          if code_count != 1 or name_count != 1:
+              raise SystemExit('Could not set Android versionCode/versionName')
+          gradle.write_text(content)
+          print(f'Test APK version: {name} (code {code})')
+          PY
+
+      - name: Build installable debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Name and verify APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/DJ-Caspian-PR-Test.apk
+          test -s android/app/build/outputs/apk/debug/DJ-Caspian-PR-Test.apk
+          ls -lh android/app/build/outputs/apk/debug/DJ-Caspian-PR-Test.apk
+
+      - name: Upload test APK artifact only
+        uses: actions/upload-artifact@v4
+        with:
+          name: DJ-Caspian-PR-Test-APK
+          path: dj-caspian---spotify-music-&-vip-hub/android/app/build/outputs/apk/debug/DJ-Caspian-PR-Test.apk
+          if-no-files-found: error
+          retention-days: 14
