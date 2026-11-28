@@ -35,6 +35,7 @@ import { ProfilesView } from './components/ProfilesView';
 import { ListeningHub } from './components/ListeningHub';
 import { ReleaseAnnouncement } from './components/ReleaseAnnouncement';
 import { AnnouncementCenter } from './components/LiveAnnouncements';
+import { NativePushRegistration } from './components/NativePushRegistration';
 
 export default function App() {
   const updateBreakEndsAt = new Date('2026-11-25T09:34:00Z').getTime();
@@ -847,6 +848,7 @@ export default function App() {
       <NotificationPermissionPrompt />
       <ReleaseAnnouncement />
       <AnnouncementCenter />
+      <NativePushRegistration />
 
       {/* Spotify Sidebar (Desktop + Mobile Drawer) */}
       <Sidebar
