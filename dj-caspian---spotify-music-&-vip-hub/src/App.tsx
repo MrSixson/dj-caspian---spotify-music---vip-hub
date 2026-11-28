@@ -34,6 +34,7 @@ import { NotificationPermissionPrompt } from './components/NotificationPermissio
 import { ProfilesView } from './components/ProfilesView';
 import { ListeningHub } from './components/ListeningHub';
 import { ReleaseAnnouncement } from './components/ReleaseAnnouncement';
+import { AnnouncementCenter } from './components/LiveAnnouncements';
 
 export default function App() {
   const updateBreakEndsAt = new Date('2026-11-25T09:34:00Z').getTime();
@@ -845,6 +846,7 @@ export default function App() {
       <AppPromoModal />
       <NotificationPermissionPrompt />
       <ReleaseAnnouncement />
+      <AnnouncementCenter />
 
       {/* Spotify Sidebar (Desktop + Mobile Drawer) */}
       <Sidebar
