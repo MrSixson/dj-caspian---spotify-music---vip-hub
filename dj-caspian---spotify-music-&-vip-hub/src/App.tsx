@@ -34,6 +34,8 @@ import { NotificationPermissionPrompt } from './components/NotificationPermissio
 import { ProfilesView } from './components/ProfilesView';
 import { ListeningHub } from './components/ListeningHub';
 import { ReleaseAnnouncement } from './components/ReleaseAnnouncement';
+import { AnnouncementCenter } from './components/LiveAnnouncements';
+import { NativePushRegistration } from './components/NativePushRegistration';
 
 export default function App() {
   const updateBreakEndsAt = new Date('2026-11-25T09:34:00Z').getTime();
@@ -189,6 +191,9 @@ export default function App() {
         }
       }, 250);
     };
+    const handleReconnect = () => refresh();
+    window.addEventListener('online', handleReconnect);
+    window.addEventListener('dj-caspian-refresh-live-data', handleReconnect);
     const channel = supabase.channel('dj-caspian-live-catalog')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tracks' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'playlists' }, refresh)
@@ -199,6 +204,8 @@ export default function App() {
     return () => {
       active = false;
       window.clearTimeout(refreshTimer);
+      window.removeEventListener('online', handleReconnect);
+      window.removeEventListener('dj-caspian-refresh-live-data', handleReconnect);
       void supabase.removeChannel(channel);
     };
   }, [currentUser?.id, authLoading]);
@@ -845,6 +852,8 @@ export default function App() {
       <AppPromoModal />
       <NotificationPermissionPrompt />
       <ReleaseAnnouncement />
+      <AnnouncementCenter />
+      <NativePushRegistration />
 
       {/* Spotify Sidebar (Desktop + Mobile Drawer) */}
       <Sidebar

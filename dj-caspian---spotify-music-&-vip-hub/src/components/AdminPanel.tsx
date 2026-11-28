@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  Shield, Music, Ticket, Plus, Trash2, CheckCircle, XCircle, 
+  Shield, Music, Ticket, Plus, Trash2, CheckCircle, XCircle, Bell, 
   Upload, Play, Pause, Headphones, DollarSign, Users, Sparkles, 
   Eye, RefreshCw, Key, Lock, ArrowRight, Check, AlertCircle, Smartphone, 
   FileAudio, LogIn, ListMusic, Image as ImageIcon, Volume2
@@ -9,6 +9,7 @@ import { Track, VipTicket, Playlist, UserAccount } from '../types';
 import { DJ_CASPIAN_INFO } from '../data/initialData';
 import confetti from 'canvas-confetti';
 import { AppReleaseManager } from './AppReleaseManager';
+import { AnnouncementAdmin } from './LiveAnnouncements';
 import { supabase } from '../lib/supabase';
 
 interface AdminPanelProps {
@@ -49,7 +50,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const isOwnerAdmin = currentUser?.role === 'admin';
 
   // Active sub-tab in Admin
-  const [activeTab, setActiveTab] = useState<'tracks' | 'playlists' | 'tickets' | 'updates' | 'lyrics'>('tracks');
+  const [activeTab, setActiveTab] = useState<'tracks' | 'playlists' | 'tickets' | 'updates' | 'lyrics' | 'announcements'>('tracks');
   const [ticketFilter, setTicketFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
 
   // -------------------------------------------------------------
@@ -432,6 +433,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
 
           <button
+            onClick={() => setActiveTab('announcements')}
+            className={`py-2 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${activeTab === 'announcements' ? 'bg-[#d6b45c] text-black' : 'text-neutral-400 hover:text-white bg-[#181818]'}`}
+          >
+            <Bell className="w-4 h-4" />
+            <span>مرکز اطلاعیه زنده</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('tickets')}
             className={`py-2 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
               activeTab === 'tickets'
@@ -658,6 +667,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* ------------------------------------------------------------- */}
       {activeTab === 'updates' && currentUser?.id && (
         <AppReleaseManager userId={currentUser.id} onShowToast={onShowToast} />
+      )}
+
+      {activeTab === 'announcements' && (
+        <AnnouncementAdmin onShowToast={onShowToast} />
       )}
 
       {activeTab === 'tickets' && (
