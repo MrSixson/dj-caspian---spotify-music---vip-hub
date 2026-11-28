@@ -90,12 +90,12 @@ jobs:
               anchor = "dependencies {"
               if anchor not in text:
                   raise SystemExit("Could not find Android buildscript dependencies block")
-              text = text.replace(anchor, anchor + "\\n        " + dependency_line, 1)
+              text = text.replace(anchor, anchor + "\n        " + dependency_line, 1)
               root.write_text(text)
           app_text = app.read_text()
           plugin = "apply plugin: 'com.google.gms.google-services'"
           if plugin not in app_text:
-              app.write_text(app_text.rstrip() + "\\n\\n" + plugin + "\\n")
+              app.write_text(app_text.rstrip() + "\n\\n" + plugin + "\n")
           PY
           test -s android/app/google-services.json
           grep -q "com.google.gms.google-services" android/app/build.gradle
@@ -140,7 +140,7 @@ jobs:
                   name_count += 1
           if code_count != 1 or name_count != 1:
               raise SystemExit('Could not set Android versionCode/versionName')
-          gradle.write_text('\\n'.join(lines) + '\\n')
+          gradle.write_text('\n'.join(lines) + '\n')
           print('Test APK version: ' + name + ' (code ' + code + ')')
           PY
 
