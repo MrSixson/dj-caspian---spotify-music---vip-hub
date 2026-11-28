@@ -35,10 +35,13 @@ export const AppUpdatePrompt: React.FC = () => {
       if (Number(data.version_code) > INSTALLED_VERSION_CODE) setRelease(data as PublishedRelease);
     };
     void check();
+    const handleResume = () => { if (document.visibilityState === 'visible') void check(); };
+    window.addEventListener('online', handleResume);
+    document.addEventListener('visibilitychange', handleResume);
     const channel = supabase.channel('app-release-announcements')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'app_releases' }, () => { void check(); })
       .subscribe();
-    return () => { active = false; void supabase.removeChannel(channel); };
+    return () => { active = false; window.removeEventListener('online', handleResume); document.removeEventListener('visibilitychange', handleResume); void supabase.removeChannel(channel); };
   }, [isAndroidApp]);
 
   // Mandatory app updates must never block the ordinary website/PWA.
