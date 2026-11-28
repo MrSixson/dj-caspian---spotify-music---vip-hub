@@ -122,18 +122,26 @@ jobs:
           APP_VERSION_NAME: 1.0.0-pr.${{ github.run_number }}
         run: |
           python3 - <<'PY'
-          import os, re
+          import os
           from pathlib import Path
           gradle = Path('android/app/build.gradle')
-          content = gradle.read_text()
+          lines = gradle.read_text().splitlines()
           code = os.environ['APP_VERSION_CODE']
           name = os.environ['APP_VERSION_NAME']
-          content, code_count = re.subn(r'(?m)^(\\s*versionCode\\s+)\\d+(\\s*)$', rf'\\g<1>{code}\\g<2>', content, count=1)
-          content, name_count = re.subn(r'(?m)^(\\s*versionName\\s+)[\\"\\'][^\\"\\']+[\\"\\'](\\s*)$', rf'\\g<1>"{name}"\\g<2>', content, count=1)
+          code_count = name_count = 0
+          for index, line in enumerate(lines):
+              stripped = line.strip()
+              indent = line[:len(line) - len(line.lstrip())]
+              if stripped.startswith('versionCode '):
+                  lines[index] = indent + 'versionCode ' + code
+                  code_count += 1
+              elif stripped.startswith('versionName '):
+                  lines[index] = indent + 'versionName "' + name + '"'
+                  name_count += 1
           if code_count != 1 or name_count != 1:
               raise SystemExit('Could not set Android versionCode/versionName')
-          gradle.write_text(content)
-          print(f'Test APK version: {name} (code {code})')
+          gradle.write_text('\\n'.join(lines) + '\\n')
+          print('Test APK version: ' + name + ' (code ' + code + ')')
           PY
 
       - name: Build installable debug APK
