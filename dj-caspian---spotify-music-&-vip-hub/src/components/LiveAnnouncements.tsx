@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, Megaphone, Send, Trash2, RefreshCw, X } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { supabase } from '../lib/supabase';
 
 type Announcement = {
@@ -13,7 +14,7 @@ function readSeen(): string[] {
   try { const value = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); return Array.isArray(value) ? value.filter((x) => typeof x === 'string') : []; }
   catch { return []; }
 }
-const platformTarget = (): 'web' | 'android' => /Android/i.test(navigator.userAgent) ? 'android' : 'web';
+const platformTarget = (): 'web' | 'android' => Capacitor.getPlatform() === 'android' ? 'android' : 'web';
 
 export function AnnouncementCenter() {
   const [items, setItems] = useState<Announcement[]>([]);
@@ -38,9 +39,11 @@ export function AnnouncementCenter() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => { void load(); })
       .subscribe();
     const onFocus = () => { if (document.visibilityState === 'visible') void load(); };
+    const interval = window.setInterval(() => { void load(); }, 60_000);
+    window.addEventListener('dj-caspian-refresh-live-data', onFocus);
     window.addEventListener('online', onFocus);
     document.addEventListener('visibilitychange', onFocus);
-    return () => { alive = false; window.removeEventListener('online', onFocus); document.removeEventListener('visibilitychange', onFocus); void supabase.removeChannel(channel); };
+    return () => { alive = false; window.clearInterval(interval); window.removeEventListener('dj-caspian-refresh-live-data', onFocus); window.removeEventListener('online', onFocus); document.removeEventListener('visibilitychange', onFocus); void supabase.removeChannel(channel); };
   }, []);
   const pending = useMemo(() => items.filter((item) => !seen.includes(item.id)), [items, seen]);
   const current = pending[index] || pending[0];
@@ -93,6 +96,12 @@ export function AnnouncementAdmin({ onShowToast }: { onShowToast: (text: string,
     if (error) { onShowToast('انتشار اطلاعیه ناموفق بود: ' + error.message, 'error'); return; }
     setTitle(''); setBody(''); setSchedule(''); setExpires('');
     onShowToast('اطلاعیه در Supabase منتشر شد و کلاینت‌های آنلاین آن را دریافت می‌کنند.', 'success');
+    if (!schedule || new Date(schedule).getTime() <= Date.now()) {
+      const { error: pushError } = await supabase.functions.invoke('send-push-notification', {
+        body: { title: title.trim(), body: body.trim().slice(0, 300), url: '/' },
+      });
+      if (pushError) console.warn('[DJ Caspian] Announcement push was not sent:', pushError.message);
+    }
     await load();
   };
   const toggle = async (item: Announcement) => {
