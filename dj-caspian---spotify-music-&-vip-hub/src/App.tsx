@@ -191,6 +191,9 @@ export default function App() {
         }
       }, 250);
     };
+    const handleReconnect = () => refresh();
+    window.addEventListener('online', handleReconnect);
+    window.addEventListener('dj-caspian-refresh-live-data', handleReconnect);
     const channel = supabase.channel('dj-caspian-live-catalog')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tracks' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'playlists' }, refresh)
@@ -201,6 +204,8 @@ export default function App() {
     return () => {
       active = false;
       window.clearTimeout(refreshTimer);
+      window.removeEventListener('online', handleReconnect);
+      window.removeEventListener('dj-caspian-refresh-live-data', handleReconnect);
       void supabase.removeChannel(channel);
     };
   }, [currentUser?.id, authLoading]);
